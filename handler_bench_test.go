@@ -2,6 +2,7 @@ package sloggokit_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -168,6 +169,15 @@ func BenchmarkMixedWithAttrsAndGroups(b *testing.B) {
 func BenchmarkAttributeTypes(b *testing.B) {
 	// Built once outside the table so the allocation does not pollute per-iteration measurements.
 	largeString := strings.Repeat("x", 1024) // 1KB string
+	errRefused := errors.New("connection refused")
+	errEOF := fmt.Errorf("read response body: %w", io.ErrUnexpectedEOF)
+	errDeadline := fmt.Errorf("query user 1234567: %w", context.DeadlineExceeded)
+	dialTimeout := 1500 * time.Microsecond
+	queryLatency := 42*time.Millisecond + 317*time.Microsecond
+	retryBackoff := 2*time.Second + 500*time.Millisecond
+	createdAt := time.Date(2026, time.March, 14, 9, 26, 53, 589793238, time.UTC)
+	updatedAt := createdAt.Add(36*time.Hour + 12*time.Minute)
+	expiresAt := createdAt.AddDate(1, 0, 0)
 
 	types := []struct {
 		name string
@@ -197,6 +207,27 @@ func BenchmarkAttributeTypes(b *testing.B) {
 						slog.Int("k3", 3),
 					),
 				),
+			)
+		}},
+		{"MultiDigitInts", func(l *slog.Logger) {
+			l.Info("msg", "status", 404, "bytes", 18342, "user_id", 1234567)
+		}},
+		{"Durations", func(l *slog.Logger) {
+			l.Info("msg", "dial", dialTimeout, "query", queryLatency, "backoff", retryBackoff)
+		}},
+		{"Times", func(l *slog.Logger) {
+			l.Info("msg", "created", createdAt, "updated", updatedAt, "expires", expiresAt)
+		}},
+		{"Errors", func(l *slog.Logger) {
+			l.Info("msg", "err1", errRefused, "err2", errEOF, "err3", errDeadline)
+		}},
+		{"RequestError", func(l *slog.Logger) {
+			l.Error("request failed",
+				"method", "GET",
+				"path", "/api/v1/users/1234567",
+				"status", 503,
+				"latency", queryLatency,
+				"err", errDeadline,
 			)
 		}},
 	}

@@ -3,6 +3,7 @@ package sloggokit_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -499,6 +500,47 @@ func TestLogValuerResolution(t *testing.T) {
 		require.Contains(t, buf.String(), "req.name=gopher")
 		require.Contains(t, buf.String(), "req.age=42")
 	})
+}
+
+// TestAttrValueTypes verifies which attr values reach go-kit as native Go
+// values instead of slog.Values, so custom loggers can use them directly
+// (errors.Is/As on an error), and that the bundled logfmt and JSON loggers
+// print the same text either way. Any other KindAny payload must stay a
+// slog.Value: logfmt cannot encode raw slices, maps, or structs.
+func TestAttrValueTypes(t *testing.T) {
+	errBoom := errors.New("boom")
+	ids := []int{1, 2, 3}
+
+	cases := []struct {
+		name   string
+		value  any
+		want   any // what the go-kit logger receives
+		logfmt string
+		json   string
+	}{
+		{"error", errBoom, errBoom, "k=boom", `"k":"boom"`},
+		{"other any", ids, slog.AnyValue(ids), `k="[1 2 3]"`, `"k":"[1 2 3]"`},
+	}
+	for _, tc := range cases {
+		tc := tc // Needed because this library supports pre-go1.22
+		t.Run(tc.name, func(t *testing.T) {
+			var got any
+			capture := log.LoggerFunc(func(keyvals ...any) error {
+				got = keyvals[len(keyvals)-1] // the attr is the last pair
+				return nil
+			})
+			slog.New(slgk.NewGoKitHandler(capture, nil)).Info("hello", "k", tc.value)
+			require.Equal(t, tc.want, got)
+
+			var buf bytes.Buffer
+			slog.New(slgk.NewGoKitHandler(log.NewLogfmtLogger(&buf), nil)).Info("hello", "k", tc.value)
+			require.Contains(t, buf.String(), tc.logfmt)
+
+			buf.Reset()
+			slog.New(slgk.NewGoKitHandler(log.NewJSONLogger(&buf), nil)).Info("hello", "k", tc.value)
+			require.Contains(t, buf.String(), tc.json)
+		})
+	}
 }
 
 // TestConcurrentHandle drives Handle() concurrently through a single handler

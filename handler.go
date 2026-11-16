@@ -208,7 +208,8 @@ func appendPair(pairs []any, groupPrefix string, attr slog.Attr) []any {
 		return pairs
 	}
 
-	switch attr.Value.Kind() {
+	kind := attr.Value.Kind()
+	switch kind {
 	case slog.KindGroup:
 		attrs := attr.Value.Group()
 		if len(attrs) > 0 {
@@ -236,12 +237,21 @@ func appendPair(pairs []any, groupPrefix string, attr slog.Attr) []any {
 			key = groupPrefix + "." + key
 		}
 
-		// Append string values as raw strings rather than boxed
-		// slog.Values, lean on string path optimizations in slog and
-		// go-kit/log.
-		if attr.Value.Kind() == slog.KindString {
+		switch kind {
+		case slog.KindString:
+			// Append string values as raw strings rather than boxed
+			// slog.Values, lean on string path optimizations in slog and
+			// go-kit/log.
 			pairs = append(pairs, key, attr.Value.String())
-		} else {
+		case slog.KindAny:
+			if err, ok := attr.Value.Any().(error); ok {
+				pairs = append(pairs, key, err)
+			} else {
+				// Not safe to unbox: logfmt can't encode raw
+				// slices, maps, or structs.
+				pairs = append(pairs, key, attr.Value)
+			}
+		default:
 			pairs = append(pairs, key, attr.Value)
 		}
 	}

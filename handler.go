@@ -251,6 +251,9 @@ func appendPair(pairs []any, groupPrefix string, attr slog.Attr) []any {
 				// slices, maps, or structs.
 				pairs = append(pairs, key, attr.Value)
 			}
+		case slog.KindDuration:
+			// go-kit renders a time.Duration via String(), same as slog.
+			pairs = append(pairs, key, attr.Value.Duration())
 		default:
 			pairs = append(pairs, key, attr.Value)
 		}

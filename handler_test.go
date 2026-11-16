@@ -509,6 +509,7 @@ func TestLogValuerResolution(t *testing.T) {
 // slog.Value: logfmt cannot encode raw slices, maps, or structs.
 func TestAttrValueTypes(t *testing.T) {
 	errBoom := errors.New("boom")
+	dur := 1500 * time.Millisecond
 	ids := []int{1, 2, 3}
 
 	cases := []struct {
@@ -519,6 +520,7 @@ func TestAttrValueTypes(t *testing.T) {
 		json   string
 	}{
 		{"error", errBoom, errBoom, "k=boom", `"k":"boom"`},
+		{"duration", dur, dur, "k=1.5s", `"k":"1.5s"`},
 		{"other any", ids, slog.AnyValue(ids), `k="[1 2 3]"`, `"k":"[1 2 3]"`},
 	}
 	for _, tc := range cases {

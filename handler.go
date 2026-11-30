@@ -26,7 +26,7 @@ var (
 // callerCache memoizes resolved caller strings keyed by record PC. A PC's
 // file:line mapping is fixed for the process lifetime and log call sites are
 // static, so the cache is write-once, read-many and bounded by the number of
-// distinct call sites. 
+// distinct call sites.
 //
 // Kubernetes's klog does something similar to cache per-call-site verbosity
 // levels by PC (`vmap` in
@@ -148,7 +148,7 @@ func (h *GoKitHandler) Handle(_ context.Context, record slog.Record) error {
 // WithAttrs formats the provided attributes and caches them in the handler to
 // attach to all future log calls. It implements slog.Handler.
 func (h *GoKitHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	// No attrs, return it untouched. 
+	// No attrs, return it untouched.
 	if len(attrs) == 0 {
 		return h
 	}
